@@ -124,15 +124,18 @@ func whoamiRun(cmd *cobra.Command, opts *Options) error {
 
 	// Exit-code contract: snapshot is already on stdout; signal readiness via
 	// a typed error so scripts can detect "not ready" via non-zero exit.
-	if !view.Available {
-		return errs.NewAuthenticationError(errs.SubtypeTokenMissing,
-			"effective identity %q is not available", view.As).
-			WithHint("run `lark-cli auth login` or configure bot credentials")
-	}
+	// Verify-failure is checked first: on server rejection identitydiag sets
+	// Available=false AND Verified=false, so the verify branch must fire before
+	// the generic availability check or SubtypeTokenInvalid becomes dead code.
 	if opts.Verify && view.Verified != nil && !*view.Verified {
 		return errs.NewAuthenticationError(errs.SubtypeTokenInvalid,
 			"identity verification failed").
 			WithHint("run `lark-cli auth login` to re-authenticate")
+	}
+	if !view.Available {
+		return errs.NewAuthenticationError(errs.SubtypeTokenMissing,
+			"effective identity %q is not available", view.As).
+			WithHint("run `lark-cli auth login` or configure bot credentials")
 	}
 	return nil
 }
