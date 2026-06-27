@@ -229,6 +229,26 @@ func TestWhoami_PrettyOutputVerified(t *testing.T) {
 	}
 }
 
+// TestWhoami_InvalidAsRejected verifies that --as garbage is rejected before
+// any output is written, returning a *errs.ValidationError with SubtypeInvalidArgument.
+func TestWhoami_InvalidAsRejected(t *testing.T) {
+	got, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu}, "--json", "--as", "garbage")
+	if err == nil {
+		t.Fatalf("expected non-nil error for --as garbage, got nil")
+	}
+	var valErr *errs.ValidationError
+	if !errors.As(err, &valErr) {
+		t.Fatalf("error type = %T, want *errs.ValidationError", err)
+	}
+	if valErr.Subtype != errs.SubtypeInvalidArgument {
+		t.Errorf("error subtype = %q, want %q", valErr.Subtype, errs.SubtypeInvalidArgument)
+	}
+	// No output should have been written before the early return.
+	if got.Identity.As != "" {
+		t.Errorf("identity.as = %q, want empty (no output on invalid --as)", got.Identity.As)
+	}
+}
+
 // FIX 2: exercise the user path end-to-end (local only, no --verify).
 func TestWhoami_UserSnapshotJSON(t *testing.T) {
 	keyring.MockInit()
@@ -247,8 +267,8 @@ func TestWhoami_UserSnapshotJSON(t *testing.T) {
 	if err := larkauth.SetStoredToken(&larkauth.StoredUAToken{
 		AppId:            cfg.AppID,
 		UserOpenId:       cfg.UserOpenId,
-		AccessToken:      "user-access-token",
-		RefreshToken:     "refresh-token",
+		AccessToken:      "dummy",
+		RefreshToken:     "dummy",
 		ExpiresAt:        now.Add(time.Hour).UnixMilli(),
 		RefreshExpiresAt: now.Add(24 * time.Hour).UnixMilli(),
 		GrantedAt:        now.Add(-time.Hour).UnixMilli(),

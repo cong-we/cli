@@ -99,6 +99,9 @@ func whoamiRun(cmd *cobra.Command, opts *Options) error {
 	}
 
 	as := f.ResolveAs(ctx, cmd, core.Identity(opts.As))
+	if err := f.CheckIdentity(as, []string{"user", "bot"}); err != nil {
+		return err
+	}
 	diag := identitydiag.Diagnose(ctx, f, config, opts.Verify)
 
 	view := buildIdentityView(as, opts, diag)
