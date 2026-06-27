@@ -9,6 +9,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/larksuite/cli/internal/cmdutil"
+	"github.com/larksuite/cli/internal/core"
 )
 
 // Options holds all inputs for whoami.
@@ -63,6 +64,21 @@ func NewCmdWhoami(f *cmdutil.Factory, runF func(*Options) error) *cobra.Command 
 	cmdutil.SetRisk(cmd, "read")
 
 	return cmd
+}
+
+// resolveSource mirrors Factory.ResolveAs's branch order so the reported
+// source matches how the identity was actually resolved.
+func resolveSource(cmd *cobra.Command, asFlag string, cfg *core.CliConfig, f *cmdutil.Factory, ctx context.Context) string {
+	if cmd != nil && cmd.Flags().Changed("as") && asFlag != "" && asFlag != string(core.AsAuto) {
+		return "flag"
+	}
+	if f.ResolveStrictMode(ctx).ForcedIdentity() != "" {
+		return "strictMode"
+	}
+	if cfg.DefaultAs != "" && cfg.DefaultAs != core.AsAuto {
+		return "defaultAs"
+	}
+	return "autoDetected"
 }
 
 // whoamiRun is a minimal stub in Task 1 (keeps the package compiling); Task 3
