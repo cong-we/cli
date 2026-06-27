@@ -5,6 +5,7 @@ package whoami
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
 
 	"github.com/larksuite/cli/internal/cmdutil"
@@ -48,5 +49,51 @@ func TestNewCmdWhoami_Metadata(t *testing.T) {
 		if cmd.Flags().Lookup(name) == nil {
 			t.Errorf("flag --%s not registered", name)
 		}
+	}
+}
+
+func runWhoami(t *testing.T, cfg *core.CliConfig, args ...string) (whoamiResult, *cmdutil.Factory, error) {
+	t.Helper()
+	f, stdout, _, _ := cmdutil.TestFactory(t, cfg)
+	cmd := NewCmdWhoami(f, nil)
+	cmd.SetArgs(args)
+	err := cmd.Execute()
+	var got whoamiResult
+	_ = json.Unmarshal(stdout.Bytes(), &got)
+	return got, f, err
+}
+
+func TestWhoami_BotSnapshotJSON(t *testing.T) {
+	// 无 user 登录 → 自动探测 bot,本地可用
+	got, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu}, "--json")
+	if err != nil {
+		t.Fatalf("whoami error = %v", err)
+	}
+	if got.Identity.As != "bot" {
+		t.Errorf("identity.as = %q, want bot", got.Identity.As)
+	}
+	if got.Identity.Source != "autoDetected" {
+		t.Errorf("identity.source = %q, want autoDetected", got.Identity.Source)
+	}
+	if !got.Identity.Available {
+		t.Errorf("bot should be available")
+	}
+	if got.Identity.TokenStatus != "ready" {
+		t.Errorf("tokenStatus = %q, want ready", got.Identity.TokenStatus)
+	}
+}
+
+func TestWhoami_AsOverrideSetsFlagSource(t *testing.T) {
+	got, _, _ := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu}, "--json", "--as", "bot")
+	if got.Identity.Source != "flag" {
+		t.Errorf("source = %q, want flag", got.Identity.Source)
+	}
+}
+
+func TestWhoami_UnavailableReturnsError(t *testing.T) {
+	// defaultAs=user 但没有 user 登录 → 生效身份 user 不可用 → 非零(返回 error)
+	_, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu, DefaultAs: core.AsUser}, "--json")
+	if err == nil {
+		t.Fatalf("expected error for unavailable identity, got nil")
 	}
 }
