@@ -4,13 +4,16 @@
 package whoami
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
+	"net/http"
 	"strings"
 	"testing"
 
 	"github.com/larksuite/cli/internal/cmdutil"
 	"github.com/larksuite/cli/internal/core"
+	"github.com/larksuite/cli/internal/httpmock"
 )
 
 func TestResolveSource(t *testing.T) {
@@ -96,6 +99,62 @@ func TestWhoami_UnavailableReturnsError(t *testing.T) {
 	_, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu, DefaultAs: core.AsUser}, "--json")
 	if err == nil {
 		t.Fatalf("expected error for unavailable identity, got nil")
+	}
+}
+
+func runWhoamiVerify(t *testing.T, stub *httpmock.Stub, args ...string) (whoamiResult, *bytes.Buffer, error) {
+	t.Helper()
+	f, stdout, _, reg := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu})
+	reg.Register(stub)
+	cmd := NewCmdWhoami(f, nil)
+	cmd.SetArgs(args)
+	err := cmd.Execute()
+	var got whoamiResult
+	_ = json.Unmarshal(stdout.Bytes(), &got)
+	return got, stdout, err
+}
+
+func TestWhoami_VerifySuccess(t *testing.T) {
+	stub := &httpmock.Stub{
+		Method: http.MethodGet,
+		URL:    "/open-apis/bot/v3/info",
+		Body: map[string]interface{}{
+			"code": 0, "msg": "ok",
+			"bot": map[string]interface{}{"open_id": "ou_bot", "app_name": "diag bot"},
+		},
+	}
+	got, _, err := runWhoamiVerify(t, stub, "--json", "--as", "bot", "--verify")
+	if err != nil {
+		t.Fatalf("verify success error = %v", err)
+	}
+	if got.Identity.Verified == nil || !*got.Identity.Verified {
+		t.Fatalf("verified = %v, want true", got.Identity.Verified)
+	}
+}
+
+func TestWhoami_VerifyFailureSanitized(t *testing.T) {
+	stub := &httpmock.Stub{
+		Method: http.MethodGet,
+		URL:    "/open-apis/bot/v3/info",
+		Body: map[string]interface{}{
+			"code": 99991663, "msg": "tenant access token invalid",
+		},
+	}
+	got, _, err := runWhoamiVerify(t, stub, "--json", "--as", "bot", "--verify")
+	if err == nil {
+		t.Fatalf("expected non-nil error on verify failure")
+	}
+	if got.Identity.Verified == nil || *got.Identity.Verified {
+		t.Fatalf("verified = %v, want false", got.Identity.Verified)
+	}
+	if got.Identity.VerifyError == "" {
+		t.Fatalf("verifyError should be populated on failure")
+	}
+	// 安全条件(security review CONDITIONAL_PASS):verifyError 不得回带凭据。
+	for _, leak := range []string{"secret", "Bearer", "Authorization"} {
+		if strings.Contains(got.Identity.VerifyError, leak) {
+			t.Errorf("verifyError leaks %q: %s", leak, got.Identity.VerifyError)
+		}
 	}
 }
 
