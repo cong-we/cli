@@ -32,6 +32,8 @@ lark-cli config init --new
 | user 用户身份 | `--as user` | `lark-cli auth login` 等 | 访问用户自己的资源（日历、云空间/云盘/云存储等） |
 | bot 应用身份 | `--as bot` | 自动，只需 appId + appSecret | 应用级操作,访问bot自己的资源 |
 
+> 查看当前生效身份(profile / app / user 或 bot / token 状态):`lark-cli whoami`(加 `--json` 结构化,`--verify` 服务端校验);需要完整双身份诊断用 `lark-cli auth status`。
+
 ### 身份选择原则
 
 输出的 `[identity: bot/user]` 代表当前身份。bot 与 user 表现差异很大，需确认身份符合目标需求：
