@@ -6,6 +6,7 @@ package whoami
 import (
 	"context"
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/larksuite/cli/internal/cmdutil"
@@ -95,5 +96,19 @@ func TestWhoami_UnavailableReturnsError(t *testing.T) {
 	_, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu, DefaultAs: core.AsUser}, "--json")
 	if err == nil {
 		t.Fatalf("expected error for unavailable identity, got nil")
+	}
+}
+
+func TestWhoami_PrettyOutput(t *testing.T) {
+	f, stdout, _, _ := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu})
+	cmd := NewCmdWhoami(f, nil)
+	cmd.SetArgs(nil) // 默认非 json
+	_ = cmd.Execute()
+
+	out := stdout.String()
+	for _, want := range []string{"Profile:", "App:", "Identity:", "Token:"} {
+		if !strings.Contains(out, want) {
+			t.Errorf("pretty output missing %q\n--- got ---\n%s", want, out)
+		}
 	}
 }

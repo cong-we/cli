@@ -173,5 +173,31 @@ func buildIdentityView(as core.Identity, opts *Options, diag identitydiag.Result
 }
 
 func printPretty(w io.Writer, r whoamiResult) {
-	fmt.Fprintf(w, "Identity:  %s  (source: %s)\n", r.Identity.As, r.Identity.Source)
+	fmt.Fprintf(w, "Profile:   %s\n", r.Profile)
+	fmt.Fprintf(w, "App:       %s (%s)\n", r.AppID, r.Brand)
+
+	id := r.Identity
+	suffix := ""
+	if !id.Available {
+		suffix = " — NOT available"
+	}
+	fmt.Fprintf(w, "Identity:  %s  (source: %s)%s\n", id.As, id.Source, suffix)
+
+	if id.As == string(core.AsUser) && id.UserName != "" {
+		fmt.Fprintf(w, "User:      %s (%s)\n", id.UserName, id.OpenID)
+	}
+	if id.TokenStatus != "" {
+		if id.ExpiresAt != "" {
+			fmt.Fprintf(w, "Token:     %s (expires %s)\n", id.TokenStatus, id.ExpiresAt)
+		} else {
+			fmt.Fprintf(w, "Token:     %s\n", id.TokenStatus)
+		}
+	}
+	if id.Verified != nil {
+		if *id.Verified {
+			fmt.Fprintln(w, "Verified:  yes")
+		} else {
+			fmt.Fprintf(w, "Verified:  no (%s)\n", id.VerifyError)
+		}
+	}
 }
