@@ -105,6 +105,23 @@ func TestWhoami_UnavailableReturnsError(t *testing.T) {
 	if err == nil {
 		t.Fatalf("expected error for unavailable identity, got nil")
 	}
+	var authErr *errs.AuthenticationError
+	if !errors.As(err, &authErr) {
+		t.Fatalf("error type = %T, want *errs.AuthenticationError", err)
+	}
+	if authErr.Subtype != errs.SubtypeTokenMissing {
+		t.Errorf("error subtype = %q, want %q", authErr.Subtype, errs.SubtypeTokenMissing)
+	}
+	p, ok := errs.ProblemOf(err)
+	if !ok {
+		t.Fatalf("errs.ProblemOf(err) = false, want true")
+	}
+	if p.Category != errs.CategoryAuthentication {
+		t.Errorf("problem.Category = %q, want %q", p.Category, errs.CategoryAuthentication)
+	}
+	if p.Subtype != errs.SubtypeTokenMissing {
+		t.Errorf("problem.Subtype = %q, want %q", p.Subtype, errs.SubtypeTokenMissing)
+	}
 }
 
 func runWhoamiVerify(t *testing.T, stub *httpmock.Stub, args ...string) (whoamiResult, error) {
@@ -171,6 +188,16 @@ func TestWhoami_VerifyFailureSanitized(t *testing.T) {
 	if authErr.Subtype != errs.SubtypeTokenInvalid {
 		t.Errorf("error subtype = %q, want %q", authErr.Subtype, errs.SubtypeTokenInvalid)
 	}
+	p, ok := errs.ProblemOf(err)
+	if !ok {
+		t.Fatalf("errs.ProblemOf(err) = false, want true")
+	}
+	if p.Category != errs.CategoryAuthentication {
+		t.Errorf("problem.Category = %q, want %q", p.Category, errs.CategoryAuthentication)
+	}
+	if p.Subtype != errs.SubtypeTokenInvalid {
+		t.Errorf("problem.Subtype = %q, want %q", p.Subtype, errs.SubtypeTokenInvalid)
+	}
 }
 
 func TestWhoami_PrettyOutput(t *testing.T) {
@@ -229,6 +256,31 @@ func TestWhoami_PrettyOutputVerified(t *testing.T) {
 	}
 }
 
+// TestWhoami_PrettyOutputBot verifies that --as bot --verify pretty output includes the Bot: line.
+func TestWhoami_PrettyOutputBot(t *testing.T) {
+	stub := &httpmock.Stub{
+		Method: http.MethodGet,
+		URL:    "/open-apis/bot/v3/info",
+		Body: map[string]interface{}{
+			"code": 0, "msg": "ok",
+			"bot": map[string]interface{}{"open_id": "ou_bot_xyz", "app_name": "mybot"},
+		},
+	}
+	f, stdout, _, reg := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu})
+	reg.Register(stub)
+	cmd := NewCmdWhoami(f, nil)
+	cmd.SetArgs([]string{"--as", "bot", "--verify"}) // pretty (no --json)
+	_ = cmd.Execute()
+
+	out := stdout.String()
+	if !strings.Contains(out, "Bot:") {
+		t.Errorf("pretty output after bot --verify should contain 'Bot:'\n--- got ---\n%s", out)
+	}
+	if !strings.Contains(out, "mybot") {
+		t.Errorf("pretty output after bot --verify should contain app name 'mybot'\n--- got ---\n%s", out)
+	}
+}
+
 // TestWhoami_InvalidAsRejected verifies that --as garbage is rejected before
 // any output is written, returning a *errs.ValidationError with SubtypeInvalidArgument.
 func TestWhoami_InvalidAsRejected(t *testing.T) {
@@ -242,6 +294,19 @@ func TestWhoami_InvalidAsRejected(t *testing.T) {
 	}
 	if valErr.Subtype != errs.SubtypeInvalidArgument {
 		t.Errorf("error subtype = %q, want %q", valErr.Subtype, errs.SubtypeInvalidArgument)
+	}
+	if valErr.Param != "--as" {
+		t.Errorf("error param = %q, want \"--as\"", valErr.Param)
+	}
+	p, ok := errs.ProblemOf(err)
+	if !ok {
+		t.Fatalf("errs.ProblemOf(err) = false, want true")
+	}
+	if p.Category != errs.CategoryValidation {
+		t.Errorf("problem.Category = %q, want %q", p.Category, errs.CategoryValidation)
+	}
+	if p.Subtype != errs.SubtypeInvalidArgument {
+		t.Errorf("problem.Subtype = %q, want %q", p.Subtype, errs.SubtypeInvalidArgument)
 	}
 	// No output should have been written before the early return.
 	if got.Identity.As != "" {
@@ -267,8 +332,8 @@ func TestWhoami_UserSnapshotJSON(t *testing.T) {
 	if err := larkauth.SetStoredToken(&larkauth.StoredUAToken{
 		AppId:            cfg.AppID,
 		UserOpenId:       cfg.UserOpenId,
-		AccessToken:      "redacted",
-		RefreshToken:     "redacted",
+		AccessToken:      "xxxx",
+		RefreshToken:     "xxxx",
 		ExpiresAt:        now.Add(time.Hour).UnixMilli(),
 		RefreshExpiresAt: now.Add(24 * time.Hour).UnixMilli(),
 		GrantedAt:        now.Add(-time.Hour).UnixMilli(),

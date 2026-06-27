@@ -74,11 +74,11 @@ func NewCmdWhoami(f *cmdutil.Factory, runF func(*Options) error) *cobra.Command 
 // resolveSource mirrors Factory.ResolveAs's branch order so the reported
 // source matches how the identity was actually resolved.
 func resolveSource(cmd *cobra.Command, asFlag string, cfg *core.CliConfig, f *cmdutil.Factory, ctx context.Context) string {
-	if cmd != nil && cmd.Flags().Changed("as") && asFlag != "" && asFlag != string(core.AsAuto) {
-		return "flag"
-	}
 	if f.ResolveStrictMode(ctx).ForcedIdentity() != "" {
 		return "strictMode"
+	}
+	if cmd != nil && cmd.Flags().Changed("as") && asFlag != "" && asFlag != string(core.AsAuto) {
+		return "flag"
 	}
 	if cfg.DefaultAs != "" && cfg.DefaultAs != core.AsAuto {
 		return "defaultAs"
@@ -191,6 +191,13 @@ func printPretty(w io.Writer, r whoamiResult) {
 
 	if id.As == string(core.AsUser) && id.UserName != "" {
 		fmt.Fprintf(w, "User:      %s (%s)\n", id.UserName, id.OpenID)
+	}
+	if id.As == string(core.AsBot) && id.OpenID != "" {
+		if id.AppName != "" {
+			fmt.Fprintf(w, "Bot:       %s (%s)\n", id.AppName, id.OpenID)
+		} else {
+			fmt.Fprintf(w, "Bot:       %s\n", id.OpenID)
+		}
 	}
 	if id.TokenStatus != "" {
 		if id.ExpiresAt != "" {
