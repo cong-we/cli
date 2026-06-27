@@ -194,9 +194,9 @@ func printPretty(w io.Writer, r whoamiResult) {
 	}
 	if id.TokenStatus != "" {
 		if id.ExpiresAt != "" {
-			fmt.Fprintf(w, "Token:     %s (expires %s)\n", id.TokenStatus, id.ExpiresAt)
+			fmt.Fprintf(w, "%s     %s (expires %s)\n", "Token:", id.TokenStatus, id.ExpiresAt)
 		} else {
-			fmt.Fprintf(w, "Token:     %s\n", id.TokenStatus)
+			fmt.Fprintf(w, "%s     %s\n", "Token:", id.TokenStatus)
 		}
 	}
 	if id.Verified != nil {

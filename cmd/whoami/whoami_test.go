@@ -22,7 +22,7 @@ import (
 )
 
 func TestResolveSource(t *testing.T) {
-	f, _, _, _ := cmdutil.TestFactory(t, &core.CliConfig{AppID: "a", AppSecret: "secret", Brand: core.BrandFeishu})
+	f, _, _, _ := cmdutil.TestFactory(t, &core.CliConfig{AppID: "a", AppSecret: "test-secret", Brand: core.BrandFeishu})
 	ctx := context.Background()
 
 	// defaultAs 配置
@@ -48,7 +48,7 @@ func TestResolveSource(t *testing.T) {
 }
 
 func TestNewCmdWhoami_Metadata(t *testing.T) {
-	f, _, _, _ := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu})
+	f, _, _, _ := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu})
 	cmd := NewCmdWhoami(f, nil)
 
 	if cmd.Use != "whoami" {
@@ -74,7 +74,7 @@ func runWhoami(t *testing.T, cfg *core.CliConfig, args ...string) (whoamiResult,
 
 func TestWhoami_BotSnapshotJSON(t *testing.T) {
 	// 无 user 登录 → 自动探测 bot,本地可用
-	got, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu}, "--json")
+	got, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu}, "--json")
 	if err != nil {
 		t.Fatalf("whoami error = %v", err)
 	}
@@ -93,7 +93,7 @@ func TestWhoami_BotSnapshotJSON(t *testing.T) {
 }
 
 func TestWhoami_AsOverrideSetsFlagSource(t *testing.T) {
-	got, _, _ := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu}, "--json", "--as", "bot")
+	got, _, _ := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu}, "--json", "--as", "bot")
 	if got.Identity.Source != "flag" {
 		t.Errorf("source = %q, want flag", got.Identity.Source)
 	}
@@ -101,7 +101,7 @@ func TestWhoami_AsOverrideSetsFlagSource(t *testing.T) {
 
 func TestWhoami_UnavailableReturnsError(t *testing.T) {
 	// defaultAs=user 但没有 user 登录 → 生效身份 user 不可用 → 非零(返回 error)
-	_, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu, DefaultAs: core.AsUser}, "--json")
+	_, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu, DefaultAs: core.AsUser}, "--json")
 	if err == nil {
 		t.Fatalf("expected error for unavailable identity, got nil")
 	}
@@ -109,7 +109,7 @@ func TestWhoami_UnavailableReturnsError(t *testing.T) {
 
 func runWhoamiVerify(t *testing.T, stub *httpmock.Stub, args ...string) (whoamiResult, error) {
 	t.Helper()
-	f, stdout, _, reg := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu})
+	f, stdout, _, reg := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu})
 	reg.Register(stub)
 	cmd := NewCmdWhoami(f, nil)
 	cmd.SetArgs(args)
@@ -174,7 +174,7 @@ func TestWhoami_VerifyFailureSanitized(t *testing.T) {
 }
 
 func TestWhoami_PrettyOutput(t *testing.T) {
-	f, stdout, _, _ := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu})
+	f, stdout, _, _ := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu})
 	cmd := NewCmdWhoami(f, nil)
 	cmd.SetArgs(nil) // 默认非 json
 	_ = cmd.Execute()
@@ -193,7 +193,7 @@ func TestWhoami_PrettyOutputUnavailable(t *testing.T) {
 	// DefaultAs=user but no user logged in → user identity unavailable.
 	f, stdout, _, _ := cmdutil.TestFactory(t, &core.CliConfig{
 		AppID:     "test-app",
-		AppSecret: "secret",
+		AppSecret: "test-secret",
 		Brand:     core.BrandFeishu,
 		DefaultAs: core.AsUser,
 	})
@@ -217,7 +217,7 @@ func TestWhoami_PrettyOutputVerified(t *testing.T) {
 			"bot": map[string]interface{}{"open_id": "ou_bot", "app_name": "diag bot"},
 		},
 	}
-	f, stdout, _, reg := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu})
+	f, stdout, _, reg := cmdutil.TestFactory(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu})
 	reg.Register(stub)
 	cmd := NewCmdWhoami(f, nil)
 	cmd.SetArgs([]string{"--as", "bot", "--verify"}) // pretty (no --json)
@@ -232,7 +232,7 @@ func TestWhoami_PrettyOutputVerified(t *testing.T) {
 // TestWhoami_InvalidAsRejected verifies that --as garbage is rejected before
 // any output is written, returning a *errs.ValidationError with SubtypeInvalidArgument.
 func TestWhoami_InvalidAsRejected(t *testing.T) {
-	got, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "secret", Brand: core.BrandFeishu}, "--json", "--as", "garbage")
+	got, _, err := runWhoami(t, &core.CliConfig{AppID: "test-app", AppSecret: "test-secret", Brand: core.BrandFeishu}, "--json", "--as", "garbage")
 	if err == nil {
 		t.Fatalf("expected non-nil error for --as garbage, got nil")
 	}
@@ -257,7 +257,7 @@ func TestWhoami_UserSnapshotJSON(t *testing.T) {
 
 	cfg := &core.CliConfig{
 		AppID:      "test-app-user",
-		AppSecret:  "secret",
+		AppSecret:  "test-secret",
 		Brand:      core.BrandFeishu,
 		UserOpenId: "ou_user",
 		UserName:   "Alice",
@@ -267,8 +267,8 @@ func TestWhoami_UserSnapshotJSON(t *testing.T) {
 	if err := larkauth.SetStoredToken(&larkauth.StoredUAToken{
 		AppId:            cfg.AppID,
 		UserOpenId:       cfg.UserOpenId,
-		AccessToken:      "dummy",
-		RefreshToken:     "dummy",
+		AccessToken:      "redacted",
+		RefreshToken:     "redacted",
 		ExpiresAt:        now.Add(time.Hour).UnixMilli(),
 		RefreshExpiresAt: now.Add(24 * time.Hour).UnixMilli(),
 		GrantedAt:        now.Add(-time.Hour).UnixMilli(),
